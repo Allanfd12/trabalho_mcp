@@ -9,7 +9,12 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s - %(message)s"
 )
 
-ARQUIVO_ADRs = "arquitetura/IFBA_Arquitetura_Melhores_Marcas.md"
+# Caminho resolvido relativo a este arquivo, para funcionar mesmo quando o
+# servidor é iniciado por outro processo (ex.: o chatbot) a partir de outro diretório.
+ARQUIVO_ADRs = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "arquitetura/IFBA_Arquitetura_Melhores_Marcas.md",
+)
 
 NAME = "arch-IA"
 mcp = FastMCP(NAME)
@@ -29,9 +34,9 @@ def conectar_ia():
     global ai_connection
 
     if ai_connection == None:
-        openai_key = os.getenv("OPENAI_API_KEY")
+        gemini_key = os.getenv("GEMINI_API_KEY")
 
-        ai_connection = conectar_openia(openai_key)
+        ai_connection = conectar_ia_gemini(gemini_key)
 
     return ai_connection
 

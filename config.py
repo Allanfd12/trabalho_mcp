@@ -5,6 +5,9 @@ Tudo aqui é hardcoded de propósito: para mudar o comportamento do bot,
 edite os valores abaixo e reinicie a aplicação.
 """
 
+import os
+import sys
+
 # ---------------------------------------------------------------------------
 # Modelo Gemini (HARDCODED)
 # ---------------------------------------------------------------------------
@@ -56,14 +59,18 @@ SYSTEM_INSTRUCTION = (
 #   - command: executável que sobe o servidor MCP (ex.: "npx", "python", "uvx")
 #   - args:    lista de argumentos
 #   - env:     dict de variáveis de ambiente extras, ou None
-MCP_ENABLED = False
+#   - cwd:     diretório de trabalho do subprocesso (opcional)
+MCP_ENABLED = True
+
+# Diretório do servidor MCP de arquitetura (módulo `mcp/`, independente do chatbot).
+_MCP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp")
 
 MCP_SERVERS = [
-    # Exemplo (descomente e ajuste para usar o servidor de filesystem):
-    # {
-    #     "name": "filesystem",
-    #     "command": "npx",
-    #     "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
-    #     "env": None,
-    # },
+    {
+        "name": "arch-IA",
+        "command": sys.executable,
+        "args": [os.path.join(_MCP_DIR, "adrs.py")],
+        "env": None,
+        "cwd": _MCP_DIR,
+    },
 ]

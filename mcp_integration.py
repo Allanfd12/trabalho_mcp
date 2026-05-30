@@ -41,6 +41,7 @@ async def open_mcp_sessions() -> AsyncIterator[List[ClientSession]]:
                 command=server["command"],
                 args=server.get("args", []),
                 env=server.get("env"),
+                cwd=server.get("cwd"),
             )
             read, write = await stack.enter_async_context(stdio_client(params))
             session = await stack.enter_async_context(ClientSession(read, write))

@@ -1,11 +1,14 @@
-from openai import OpenAI
+from google import genai
+from google.genai import types
 import json
 
 from dotenv import load_dotenv
 import os
 import re
 
-MODEL = "gpt-4o"
+# Modelo Gemini do módulo MCP (HARDCODED, independente do chatbot).
+# Basta trocar a string para usar outro modelo (ex.: "gemini-2.5-pro", "gemini-2.0-flash").
+MODEL = "gemini-2.5-flash"
 
 ADR = """
     ## ADR-02: Uso de Lazy Loading
@@ -23,8 +26,8 @@ ADR = """
         - Maior complexidade
 """
 
-def conectar_openia(key):
-    client = OpenAI(api_key=key)
+def conectar_ia_gemini(key):
+    client = genai.Client(api_key=key)
 
     return client
 
@@ -44,31 +47,34 @@ def ia_recomendacoes_para_adr(connection, adr, linguagem_framework):
 
     Restrições:
     - Retorne apenas as recomendações. Não inclua explicações sobre o seu processo de raciocínio, comentários ou texto adicional.
-    - Cada recomendação deve ser concisa, com texto breve e claro 
+    - Cada recomendação deve ser concisa, com texto breve e claro
     """
 
-    response = connection.chat.completions.create(
+    response = connection.models.generate_content(
         model=MODEL,
-        messages=[
-            {"role": "user", "content": prompt}
-        ]
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+        ),
     )
 
-    if response and len(response.choices):
-        recomendacoes = response.choices[0].message.content
-        recomendacoes = re.search(r'{.*}', recomendacoes, re.DOTALL)
-        if recomendacoes:
-            recomendacoes = recomendacoes.group(0)
+    conteudo = response.text or ""
 
-    recomendacoes = json.loads(recomendacoes)
+    # Com response_mime_type=application/json o retorno já é JSON puro;
+    # mantemos o fallback por robustez caso venha texto extra.
+    try:
+        recomendacoes = json.loads(conteudo)
+    except json.JSONDecodeError:
+        match = re.search(r"{.*}", conteudo, re.DOTALL)
+        recomendacoes = json.loads(match.group(0)) if match else {}
 
     return recomendacoes
 
 if __name__ == "__main__":
     load_dotenv()
-    openai_key = os.getenv("OPENAI_API_KEY")
+    gemini_key = os.getenv("GEMINI_API_KEY")
 
-    connection = conectar_openia(openai_key)
-    recomendacoes = ia_recomendacoes_para_adr(connection, ADR, {"linguagem_framework": "Flutter"})
-    
+    connection = conectar_ia_gemini(gemini_key)
+    recomendacoes = ia_recomendacoes_para_adr(connection, ADR, "Flutter")
+
     print(f"recomendacoes: {recomendacoes}")
