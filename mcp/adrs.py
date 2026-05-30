@@ -1,0 +1,91 @@
+from mcp.server.fastmcp import FastMCP
+from utilidades import *
+from ia import *
+import os
+
+import logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s - %(message)s"
+)
+
+ARQUIVO_ADRs = "arquitetura/IFBA_Arquitetura_Melhores_Marcas.md"
+
+NAME = "arch-IA"
+mcp = FastMCP(NAME)
+logger = logging.getLogger(NAME)
+
+global adrs
+adrs = None
+global adrs_carregadas
+adrs_carregadas = False
+
+global ai_connection 
+ai_connection = None
+
+load_dotenv()
+
+def conectar_ia():
+    global ai_connection
+
+    if ai_connection == None:
+        openai_key = os.getenv("OPENAI_API_KEY")
+
+        ai_connection = conectar_openia(openai_key)
+
+    return ai_connection
+
+def iniciar_adrs():
+    global adrs
+    global adrs_carregadas
+
+    if not adrs or len(adrs) == 0:
+        adrs_carregadas, adrs = carregar_adrs(ARQUIVO_ADRs)
+        if adrs_carregadas:
+            logger.info("adrs carregadas com sucesso")
+        else:
+            logger.error("não foi possível carregar as adrs")
+
+    return adrs_carregadas, adrs    
+
+@mcp.tool(name="decisoes_arquiteturais", title="lista de decisoes arquiteturais", description="retorna a lista completa de decisoes arquiteturais")
+def get_adrs():
+    decisoes = []
+
+    carregadas, adrs = iniciar_adrs()
+    if carregadas:
+        for adr in adrs.values():
+            decisoes.append({
+                "id": adr["id"],
+                "titulo": adr["titulo"]
+            })
+
+    return decisoes
+
+@mcp.tool(name="decisao_arquitetural", title="lista detalhes de uma decisao arquitetural", description="retorna a lista de detalhes sobre uma decisao arquitetural")
+def get_detalhes_adr(id_adr):
+    detalhes = {}    
+    
+    carregadas, adrs = iniciar_adrs()
+    if carregadas:
+        detalhes = adrs[id_adr]
+
+    return detalhes
+
+@mcp.tool(name="recomendacoes", title="recomendacoes para uma decisao arquitetural", description="dado o identificador de uma decisao arquitetural retorna dicas e recomendacoes de boas praticas sobre como implementar")
+def get_recomendacoes(id_adr, linguagem_framework):
+    recomendacoes = {}    
+    
+    carregadas, adrs = iniciar_adrs()
+    if carregadas:
+        recomendacoes = ia_recomendacoes_para_adr(conectar_ia(), adrs[id_adr], linguagem_framework)
+
+    return recomendacoes    
+
+if __name__ == "__main__":
+    try:
+        iniciar_adrs()
+        # print(get_adrs())
+        mcp.run()
+    except Exception as e:
+        raise
