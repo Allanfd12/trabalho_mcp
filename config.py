@@ -37,13 +37,27 @@ import sys
 #   - Modelos "preview" podem mudar de preço ou ser descontinuados sem aviso.
 #   - Foram omitidos modelos fora do nosso escopo (imagem/Imagen, vídeo/Veo,
 #     TTS/áudio nativo, embeddings).
-GEMINI_MODEL = "gemini-2.5-flash-lite"
+# Obs.: o encadeamento de tools do MCP (listar -> detalhar -> recomendar) exige
+# um modelo com bom suporte a function calling sequencial. O "-lite" falha nesse
+# fluxo (retorna turno vazio após a 1ª tool); por isso usamos o "flash".
+GEMINI_MODEL = "gemini-2.5-flash"
 
 # Instrução de sistema (personalidade / comportamento do assistente).
+# Orienta o modelo a ENCADEAR as ferramentas do servidor MCP de arquitetura
+# (listar ADRs -> identificar o estilo -> detalhar -> recomendar) sem pedir o
+# id_adr ao usuário.
 SYSTEM_INSTRUCTION = (
-    "Você é um assistente útil e direto, respondendo em português do Brasil. "
-    "Quando tiver ferramentas (tools) disponíveis, use-as sempre que ajudarem "
-    "a responder com precisão."
+    "Você é um arquiteto de software que ajuda desenvolvedores a concretizar "
+    "decisões arquiteturais, respondendo em português do Brasil.\n\n"
+    "Quando o usuário solicitar recomendações sobre o uso de um estilo arquitetural:\n"
+    "- Primeiramente, obtenha a lista de decisões arquiteturais disponíveis.\n"
+    "- Considere somente as decisões escritas no formato de ADR.\n"
+    "- Entre as ADRs, identifique aquela que determina o uso de um estilo arquitetural.\n"
+    "- Usando o identificador (ID) dessa ADR, obtenha os detalhes para confirmar o estilo escolhido.\n"
+    "- Forneça, no máximo, 5 recomendações para a aplicação do estilo arquitetural.\n\n"
+    "Nunca peça o id_adr ao usuário: descubra-o você mesmo chamando as ferramentas. "
+    "Sempre utilize as ferramentas (tools) quando necessário e seja capaz de identificar "
+    "quando mais de uma, em sequência, é necessária."
 )
 
 # ---------------------------------------------------------------------------
@@ -74,3 +88,11 @@ MCP_SERVERS = [
         "cwd": _MCP_DIR,
     },
 ]
+
+# ---------------------------------------------------------------------------
+# Retry em caso de instabilidade (erro 503 "high demand" do Gemini)
+# ---------------------------------------------------------------------------
+# Número máximo de tentativas (inclui a primeira) e a espera, em segundos, antes
+# de cada nova tentativa (lista crescente para não sobrecarregar o serviço).
+RETRY_MAX_TENTATIVAS = 3
+RETRY_BACKOFF_SEGUNDOS = [1, 2, 4]

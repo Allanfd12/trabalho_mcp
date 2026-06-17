@@ -39,12 +39,19 @@ def _check_api_key() -> bool:
     return False
 
 
+def _status(msg: str) -> None:
+    """Imprime uma linha discreta de progresso/transparência do processo."""
+    print(f"   {msg}")
+
+
 async def main() -> int:
     load_dotenv()
     if not _check_api_key():
         return 1
 
-    async with open_mcp_sessions() as sessions:
+    on_tool_call = lambda nome: _status(f"Consumindo MCP Tool {nome}...")
+
+    async with open_mcp_sessions(on_tool_call=on_tool_call) as sessions:
         bot = Chatbot(mcp_sessions=sessions)
 
         print("=" * 60)
@@ -78,7 +85,7 @@ async def main() -> int:
                 continue
 
             try:
-                resposta = await bot.send(text)
+                resposta = await bot.send(text, on_status=_status)
             except Exception as exc:  # noqa: BLE001 - feedback simples na CLI
                 print(f"[erro ao chamar o Gemini] {exc}", file=sys.stderr)
                 continue
