@@ -82,7 +82,7 @@ def _prompt_recomendacoes(adr, linguagem_framework):
     Tarefa:
     Forneça recomendações sobre as melhores práticas para a implementação da seguinte decisão arquitetural:
 
-    {adr}
+    <adr>{adr}</adr>
 
     Instruções:
     - A decisão foi escrita no formato de um Archteture Decision Record, então você deve considerar este formato.
@@ -102,7 +102,7 @@ def _prompt_plano(adr, linguagem_framework):
     Tarefa:
     Gere um plano de implementação detalhado para a seguinte decisão arquitetural:
 
-    {adr}
+    <adr>{adr}</adr>
 
     Instruções:
     - A decisão foi escrita no formato de um Architecture Decision Record (ADR); considere esse formato.
@@ -127,11 +127,9 @@ def _prompt_revisao(adr, plano):
     Revise a decisão arquitetural (ADR) e o plano de implementação proposto, avaliando se o
     plano é viável, completo e alinhado aos objetivos da ADR.
 
-    ADR:
-    {adr}
+    <adr>{adr}</adr>
 
-    Plano de implementação proposto:
-    {plano}
+    <plano>{plano}</plano>
 
     Instruções:
     - Verifique alinhamento com a ADR, viabilidade técnica, completude das etapas, tecnologias e riscos.
