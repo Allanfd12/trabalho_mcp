@@ -1,56 +1,20 @@
-import re
+import json
 
-def separar_adrs(conteudo):
-    padrao = r"(## ADR-\d+.*?)(?=\n---|\Z)"
 
-    blocos = re.findall(padrao, conteudo, re.DOTALL)
+def carregar_adrs_json(arquivo):
+    """Carrega as ADRs de um arquivo JSON (lista de objetos) e as indexa por id.
 
-    adrs = {}
-    for block in blocos:
-        id_match = re.search(r"## (ADR-\d+)", block)
-        titulo_match = re.search(r"## ADR-\d+: (.+)", block)
-
-        contexto_match = re.search(
-            r"\*\*Contexto:\*\*\s*(.*?)\s*\*\*Decisão:",
-            block,
-            re.DOTALL
-        )
-
-        decisao_match = re.search(
-            r"\*\*Decisão:\*\*\s*(.*?)\s*\*\*Status:",
-            block,
-            re.DOTALL
-        )
-
-        status_match = re.search(
-            r"\*\*Status:\*\*\s*(.*)",
-            block
-        )
-
-        id = id_match.group(1).strip() if id_match else None
-
-        if id:
-            adr = {
-                "id": id,
-                "titulo": titulo_match.group(1).strip() if titulo_match else None,
-                "contexto": contexto_match.group(1).strip() if contexto_match else None,
-                "decisao": decisao_match.group(1).strip() if decisao_match else None,
-                "status": status_match.group(1).strip() if status_match else None,
-            }
-            adrs[id] = adr
-
-    return adrs
-
-def carregar_adrs(arquivo):
-    carregadas, adrs = False, []
+    Retorna (carregadas: bool, adrs: dict[id -> adr]).
+    """
+    carregadas, adrs = False, {}
 
     try:
-        with open(arquivo, "r") as a:
-            adrs = separar_adrs(a.read())
-            carregadas = True
+        with open(arquivo, "r", encoding="utf-8") as a:
+            lista = json.load(a)
 
-            a.close()
+        adrs = {item["id"]: item for item in lista if "id" in item}
+        carregadas = True
     except Exception as e:
-        print(f"erro carregando ADRs: {e}")
+        print(f"erro carregando ADRs (json): {e}")
 
     return carregadas, adrs

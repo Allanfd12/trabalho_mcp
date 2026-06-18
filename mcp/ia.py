@@ -43,29 +43,11 @@ def criar_cliente_ia():
     return genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 
-def _montar_prompt(adr, linguagem_framework):
-    return f"""
-    Você é um arquiteto de software que deve ajudar desenvolvedores a concretizar decisões arquiteturais.
+def _gerar_json(connection, prompt):
+    """Envia o prompt ao provider selecionado e devolve o JSON parseado (dict).
 
-    Tarefa:
-    Forneça recomendações sobre as melhores práticas para a implementação da seguinte decisão arquitetural:
-
-    {adr}
-
-    Instruções:
-    - A decisão foi escrita no formato de um Archteture Decision Record, então você deve considerar este formato.
-    - As recomendações devem estar direcionadas ao uso da linguagem ou framework de programação escolhida para o projeto: {linguagem_framework}
-    - Organize as recomendações em um arquivo JSON, que contenha os seguintes campos: (i) "decisao" para exibir a descrição da decisão arquitetural original contida na ADR, (ii) "recomendacoes" para listar uma coleção de recomendações.
-
-    Restrições:
-    - Retorne apenas as recomendações. Não inclua explicações sobre o seu processo de raciocínio, comentários ou texto adicional.
-    - Cada recomendação deve ser concisa, com texto breve e claro
+    Concentra o branching openai/gemini com saída JSON e o fallback de parse.
     """
-
-
-def ia_recomendacoes_para_adr(connection, adr, linguagem_framework):
-    prompt = _montar_prompt(adr, linguagem_framework)
-
     if PROVIDER == "openai":
         response = connection.chat.completions.create(
             model=OPENAI_MODEL,
@@ -87,12 +69,94 @@ def ia_recomendacoes_para_adr(connection, adr, linguagem_framework):
 
     # A saída já deve ser JSON puro; mantemos o fallback por robustez.
     try:
-        recomendacoes = json.loads(conteudo)
+        return json.loads(conteudo)
     except json.JSONDecodeError:
         match = re.search(r"{.*}", conteudo, re.DOTALL)
-        recomendacoes = json.loads(match.group(0)) if match else {}
+        return json.loads(match.group(0)) if match else {}
 
-    return recomendacoes
+
+def _prompt_recomendacoes(adr, linguagem_framework):
+    return f"""
+    Você é um arquiteto de software que deve ajudar desenvolvedores a concretizar decisões arquiteturais.
+
+    Tarefa:
+    Forneça recomendações sobre as melhores práticas para a implementação da seguinte decisão arquitetural:
+
+    {adr}
+
+    Instruções:
+    - A decisão foi escrita no formato de um Archteture Decision Record, então você deve considerar este formato.
+    - As recomendações devem estar direcionadas ao uso da linguagem ou framework de programação escolhida para o projeto: {linguagem_framework}
+    - Organize as recomendações em um arquivo JSON, que contenha os seguintes campos: (i) "decisao" para exibir a descrição da decisão arquitetural original contida na ADR, (ii) "recomendacoes" para listar uma coleção de recomendações.
+
+    Restrições:
+    - Retorne apenas as recomendações. Não inclua explicações sobre o seu processo de raciocínio, comentários ou texto adicional.
+    - Cada recomendação deve ser concisa, com texto breve e claro
+    """
+
+
+def _prompt_plano(adr, linguagem_framework):
+    return f"""
+    Você é um arquiteto de software que deve ajudar desenvolvedores a concretizar decisões arquiteturais.
+
+    Tarefa:
+    Gere um plano de implementação detalhado para a seguinte decisão arquitetural:
+
+    {adr}
+
+    Instruções:
+    - A decisão foi escrita no formato de um Architecture Decision Record (ADR); considere esse formato.
+    - O plano deve estar direcionado ao uso da linguagem ou framework escolhido para o projeto: {linguagem_framework}
+    - Organize o resultado em um arquivo JSON com os campos:
+      (i) "decisao": descrição da decisão arquitetural original contida na ADR;
+      (ii) "etapas": lista de etapas, cada uma um objeto com "ordem" (inteiro), "titulo" (curto) e "descricao";
+      (iii) "tecnologias": lista de tecnologias/bibliotecas recomendadas para a stack informada;
+      (iv) "consideracoes": lista de considerações específicas (riscos, testes, performance, segurança etc.).
+
+    Restrições:
+    - Retorne apenas o JSON. Não inclua explicações sobre o seu raciocínio, comentários ou texto adicional.
+    - Seja concreto e conciso em cada item; as etapas devem estar em ordem lógica de execução.
+    """
+
+
+def _prompt_revisao(adr, plano):
+    return f"""
+    Você é um arquiteto de software sênior responsável por revisar planos de implementação.
+
+    Tarefa:
+    Revise a decisão arquitetural (ADR) e o plano de implementação proposto, avaliando se o
+    plano é viável, completo e alinhado aos objetivos da ADR.
+
+    ADR:
+    {adr}
+
+    Plano de implementação proposto:
+    {plano}
+
+    Instruções:
+    - Verifique alinhamento com a ADR, viabilidade técnica, completude das etapas, tecnologias e riscos.
+    - Organize o resultado em um arquivo JSON com os campos:
+      (i) "aprovado": booleano (true se o plano pode ser aprovado como está, false caso contrário);
+      (ii) "parecer": texto curto justificando a decisão de aprovação ou reprovação;
+      (iii) "perguntas_esclarecimento": lista de perguntas a fazer ao autor para esclarecer pontos ambíguos (pode ser vazia);
+      (iv) "sugestoes_melhoria": lista de sugestões objetivas de melhoria (pode ser vazia).
+
+    Restrições:
+    - Retorne apenas o JSON. Não inclua explicações sobre o seu raciocínio, comentários ou texto adicional.
+    - Cada item das listas deve ser conciso e acionável.
+    """
+
+
+def ia_recomendacoes_para_adr(connection, adr, linguagem_framework):
+    return _gerar_json(connection, _prompt_recomendacoes(adr, linguagem_framework))
+
+
+def ia_gerar_plano(connection, adr, linguagem_framework):
+    return _gerar_json(connection, _prompt_plano(adr, linguagem_framework))
+
+
+def ia_rever_adr_e_plano(connection, adr, plano):
+    return _gerar_json(connection, _prompt_revisao(adr, plano))
 
 
 if __name__ == "__main__":

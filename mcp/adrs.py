@@ -13,7 +13,7 @@ logging.basicConfig(
 # servidor é iniciado por outro processo (ex.: o chatbot) a partir de outro diretório.
 ARQUIVO_ADRs = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
-    "arquitetura/IFBA_Arquitetura_Melhores_Marcas.md",
+    "arquitetura/adrs.json",
 )
 
 NAME = "arch-IA"
@@ -44,7 +44,7 @@ def iniciar_adrs():
     global adrs_carregadas
 
     if not adrs or len(adrs) == 0:
-        adrs_carregadas, adrs = carregar_adrs(ARQUIVO_ADRs)
+        adrs_carregadas, adrs = carregar_adrs_json(ARQUIVO_ADRs)
         if adrs_carregadas:
             logger.info("adrs carregadas com sucesso")
         else:
@@ -78,13 +78,33 @@ def get_detalhes_adr(id_adr):
 
 @mcp.tool(name="recomendacoes", title="recomendacoes para uma decisao arquitetural", description="dado o identificador de uma decisao arquitetural retorna dicas e recomendacoes de boas praticas sobre como implementar")
 def get_recomendacoes(id_adr, linguagem_framework):
-    recomendacoes = {}    
-    
+    recomendacoes = {}
+
     carregadas, adrs = iniciar_adrs()
     if carregadas:
         recomendacoes = ia_recomendacoes_para_adr(conectar_ia(), adrs[id_adr], linguagem_framework)
 
-    return recomendacoes    
+    return recomendacoes
+
+@mcp.tool(name="gerar_plano_implementacao", title="gera plano de implementacao para uma ADR", description="dado o identificador de uma decisao arquitetural e a linguagem/framework alvo, gera um plano de implementacao detalhado com etapas, tecnologias e consideracoes especificas")
+def gerar_plano_implementacao(id_adr, linguagem_framework):
+    plano = {}
+
+    carregadas, adrs = iniciar_adrs()
+    if carregadas:
+        plano = ia_gerar_plano(conectar_ia(), adrs[id_adr], linguagem_framework)
+
+    return plano
+
+@mcp.tool(name="rever_adr_e_plano", title="revisa uma ADR e seu plano de implementacao", description="dado o identificador de uma decisao arquitetural e um plano de implementacao, revisa se o plano e viavel, completo e alinhado a ADR; retorna parecer de aprovacao, perguntas de esclarecimento e sugestoes de melhoria")
+def rever_adr_e_plano(id_adr, plano):
+    revisao = {}
+
+    carregadas, adrs = iniciar_adrs()
+    if carregadas:
+        revisao = ia_rever_adr_e_plano(conectar_ia(), adrs[id_adr], plano)
+
+    return revisao
 
 if __name__ == "__main__":
     try:
