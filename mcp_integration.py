@@ -15,19 +15,46 @@ from mcp.client.stdio import stdio_client
 import config
 
 
-def _instrumentar_call_tool(session: ClientSession, on_tool_call: Callable[[str], None]) -> None:
-    """Embrulha `session.call_tool` para anunciar cada tool acionada.
+def _resumo_resultado(resultado, max_linhas: int = 2, max_colunas: int = 120) -> List[str]:
+    """Extrai as primeiras `max_linhas` linhas do texto do resultado da tool."""
+    partes = []
+    for item in (getattr(resultado, "content", None) or []):
+        texto = getattr(item, "text", None)
+        if texto:
+            partes.append(texto)
+    texto = "\n".join(partes) if partes else str(getattr(resultado, "content", resultado))
+
+    linhas = texto.strip().splitlines()[:max_linhas]
+    return [
+        (linha[:max_colunas] + "...") if len(linha) > max_colunas else linha
+        for linha in linhas
+    ]
+
+
+def _instrumentar_call_tool(
+    session: ClientSession,
+    on_tool_call: Callable[[str], None],
+    on_tool_result: Optional[Callable[[List[str]], None]] = None,
+) -> None:
+    """Embrulha `session.call_tool` para anunciar cada tool acionada e seu resumo.
 
     O SDK do google-genai chama `session.call_tool(name=..., arguments=...)`
     internamente (automatic function calling); interceptamos essa chamada para
-    dar transparência ao usuário sobre qual MCP Tool está sendo consumida.
+    dar transparência ao usuário sobre qual MCP Tool está sendo consumida e
+    sobre as primeiras linhas do resultado.
     """
     original = session.call_tool
 
     async def call_tool_com_aviso(*args, **kwargs):
         nome = kwargs.get("name") or (args[0] if args else "?")
         on_tool_call(nome)
-        return await original(*args, **kwargs)
+        resultado = await original(*args, **kwargs)
+        if on_tool_result is not None:
+            try:
+                on_tool_result(_resumo_resultado(resultado))
+            except Exception:  # noqa: BLE001 - resumo é só cosmético, nunca quebra a tool
+                pass
+        return resultado
 
     session.call_tool = call_tool_com_aviso
 
@@ -35,6 +62,7 @@ def _instrumentar_call_tool(session: ClientSession, on_tool_call: Callable[[str]
 @asynccontextmanager
 async def open_mcp_sessions(
     on_tool_call: Optional[Callable[[str], None]] = None,
+    on_tool_result: Optional[Callable[[List[str]], None]] = None,
 ) -> AsyncIterator[List[ClientSession]]:
     """
     Abre todas as sessões MCP configuradas em `config.MCP_SERVERS`.
@@ -44,7 +72,8 @@ async def open_mcp_sessions(
             ...  # passe `sessions` ao Chatbot
 
     `on_tool_call`, se fornecido, é chamado com o nome de cada tool no momento em
-    que ela é acionada (transparência em tempo real).
+    que ela é acionada. `on_tool_result`, se fornecido, recebe as primeiras
+    linhas (resumo) do resultado da tool logo após a execução.
 
     Retorna uma lista vazia quando o MCP está desativado ou sem servidores,
     permitindo que o chatbot funcione normalmente só com o Gemini.
@@ -78,7 +107,7 @@ async def open_mcp_sessions(
             session = await stack.enter_async_context(ClientSession(read, write))
             await session.initialize()
             if on_tool_call is not None:
-                _instrumentar_call_tool(session, on_tool_call)
+                _instrumentar_call_tool(session, on_tool_call, on_tool_result)
             sessions.append(session)
             print(f"[mcp] servidor conectado: {server.get('name', server['command'])}")
 

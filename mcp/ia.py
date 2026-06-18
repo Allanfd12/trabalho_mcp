@@ -1,14 +1,18 @@
-from google import genai
-from google.genai import types
 import json
-
-from dotenv import load_dotenv
 import os
 import re
 
-# Modelo Gemini do módulo MCP (HARDCODED, independente do chatbot).
-# Basta trocar a string para usar outro modelo (ex.: "gemini-2.5-pro", "gemini-2.0-flash").
-MODEL = "gemini-2.5-flash"
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Provider de IA do módulo MCP (HARDCODED via flag, INDEPENDENTE do chatbot).
+# Defina MCP_LLM_PROVIDER=gemini|openai no .env. Padrão: gemini.
+PROVIDER = os.getenv("MCP_LLM_PROVIDER", "gemini").strip().lower()
+
+# Modelos por provider (basta trocar a string para usar outro modelo).
+GEMINI_MODEL = "gemini-2.5-flash"
+OPENAI_MODEL = "gpt-4o"
 
 ADR = """
     ## ADR-02: Uso de Lazy Loading
@@ -26,13 +30,21 @@ ADR = """
         - Maior complexidade
 """
 
-def conectar_ia_gemini(key):
-    client = genai.Client(api_key=key)
 
-    return client
+def criar_cliente_ia():
+    """Cria o client do provider selecionado (lê a key do ambiente)."""
+    if PROVIDER == "openai":
+        from openai import OpenAI
 
-def ia_recomendacoes_para_adr(connection, adr, linguagem_framework):
-    prompt = f"""
+        return OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+    from google import genai
+
+    return genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
+
+def _montar_prompt(adr, linguagem_framework):
+    return f"""
     Você é um arquiteto de software que deve ajudar desenvolvedores a concretizar decisões arquiteturais.
 
     Tarefa:
@@ -50,18 +62,30 @@ def ia_recomendacoes_para_adr(connection, adr, linguagem_framework):
     - Cada recomendação deve ser concisa, com texto breve e claro
     """
 
-    response = connection.models.generate_content(
-        model=MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-        ),
-    )
 
-    conteudo = response.text or ""
+def ia_recomendacoes_para_adr(connection, adr, linguagem_framework):
+    prompt = _montar_prompt(adr, linguagem_framework)
 
-    # Com response_mime_type=application/json o retorno já é JSON puro;
-    # mantemos o fallback por robustez caso venha texto extra.
+    if PROVIDER == "openai":
+        response = connection.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            response_format={"type": "json_object"},
+        )
+        conteudo = response.choices[0].message.content or ""
+    else:
+        from google.genai import types
+
+        response = connection.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+            ),
+        )
+        conteudo = response.text or ""
+
+    # A saída já deve ser JSON puro; mantemos o fallback por robustez.
     try:
         recomendacoes = json.loads(conteudo)
     except json.JSONDecodeError:
@@ -70,11 +94,10 @@ def ia_recomendacoes_para_adr(connection, adr, linguagem_framework):
 
     return recomendacoes
 
-if __name__ == "__main__":
-    load_dotenv()
-    gemini_key = os.getenv("GEMINI_API_KEY")
 
-    connection = conectar_ia_gemini(gemini_key)
+if __name__ == "__main__":
+    connection = criar_cliente_ia()
     recomendacoes = ia_recomendacoes_para_adr(connection, ADR, "Flutter")
 
+    print(f"provider: {PROVIDER}")
     print(f"recomendacoes: {recomendacoes}")

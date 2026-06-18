@@ -42,6 +42,19 @@ import sys
 # fluxo (retorna turno vazio após a 1ª tool); por isso usamos o "flash".
 GEMINI_MODEL = "gemini-2.5-flash"
 
+# Modelo OpenAI (HARDCODED) — usado quando LLM_PROVIDER=openai.
+# Ex.: "gpt-4o", "gpt-4o-mini", "gpt-4.1".
+OPENAI_MODEL = "gpt-4o"
+
+
+def provider_selecionado() -> str:
+    """Provider do chatbot, lido do .env em runtime: 'gemini' (padrão) ou 'openai'.
+
+    Lido aqui (e não como constante) porque o .env só é carregado pelo main()
+    via load_dotenv() — ler no import seria cedo demais.
+    """
+    return os.getenv("LLM_PROVIDER", "gemini").strip().lower()
+
 # Instrução de sistema (personalidade / comportamento do assistente).
 # Orienta o modelo a ENCADEAR as ferramentas do servidor MCP de arquitetura
 # (listar ADRs -> identificar o estilo -> detalhar -> recomendar) sem pedir o

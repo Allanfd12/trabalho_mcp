@@ -34,9 +34,8 @@ def conectar_ia():
     global ai_connection
 
     if ai_connection == None:
-        gemini_key = os.getenv("GEMINI_API_KEY")
-
-        ai_connection = conectar_ia_gemini(gemini_key)
+        # A seleção de provider (gemini/openai) e a leitura da key ficam no ia.py.
+        ai_connection = criar_cliente_ia()
 
     return ai_connection
 
